@@ -1,53 +1,44 @@
+
 logLevel: debug
 
 # --- Global Macros ---
 macros:
   "bin": "/home/davpace/llama.cpp/build/bin/llama-server"
+
   "base_args": >
     --fit on
-    --no-warmup
+    -lv 4
     -fa on --port ${PORT} --host 0.0.0.0
-    --batch-size 2048 --ubatch-size 1024 --kv-unified -np 1
-    -ctk q8_0 
+    --batch-size 2048 --ubatch-size 1024 -np 1
+    -ctk q8_0
     -ctv q8_0
-    --threads 12 --threads-batch 12
+    --threads 12
     --jinja
-    --webui-mcp-proxy
+    --cache-ram 2048
   "model_dir": "/home/davpace/Models"
 
-
-
 # ----------------------------------------------------------------------------------------------------------------
+# MODELS
+# ----------------------------------------------------------------------------------------------------------------
+
+healthCheckTimeout: 300
 
 models:
 
-# Qwen  Models
+  # Qwen models
 
   "Qwen3.8-27b":
     ttl: 900
     cmd: |
       ${bin} ${base_args}
       --model ${model_dir}/Qwen3.8-27B/Qwen3.8-27B-UD-Q4_K_M.gguf
-      #--mmproj ${model_dir}/Qwen3.8-27B/mmproj-BF16.gguf
+      --mmproj ${model_dir}/Qwen3.8-27B/mmproj-BF16.gguf
       --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
       --ctx-size 128000
-      --spec-type draft-mtp --spec-draft-n-max 2
-      --chat-template-kwargs '{"preserve_thinking": true, "reasoning_effort":"xhigh"}'
+      --spec-type draft-mtp --spec-draft-n-max 3
+      --chat-template-kwargs '{"preserve_thinking": true}'
       #--no-mmproj-offload
-      #--image-min-tokens 1024
-      --chat-template-file ${model_dir}/Qwen3.8-27B/Qwen3.8.unsloth.fixed.chat_template
-
-  "Qwen3.8-27b-no-mtp":
-    ttl: 900
-    cmd: |
-      ${bin} ${base_args}
-      --model ${model_dir}/Qwen3.8-27B/Qwen3.8-27B-UD-Q4_K_M.gguf
-      #--mmproj ${model_dir}/Qwen3.8-27B/mmproj-BF16.gguf
-      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
-      --ctx-size 128000
-      --chat-template-kwargs '{"preserve_thinking": true, "reasoning_effort":"xhigh"}'
-      #--no-mmproj-offload
-      #--image-min-tokens 1024
+      --image-min-tokens 1024
       --chat-template-file ${model_dir}/Qwen3.8-27B/Qwen3.8.unsloth.fixed.chat_template
 
   "Qwen3.8-27b-uncensored":
@@ -60,39 +51,69 @@ models:
       --ctx-size 128000
       #-n 2048 #ONLY FOR SHORT AGENTIC LOOPS
 
-  "Qwen3.6-35b-3a":
+  "Qwen4-35b-3a":
     ttl: 900
     cmd: |
       ${bin} ${base_args}
-      --model ${model_dir}/Qwen3.6-35B-3A/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
-      --mmproj ${model_dir}/Qwen3.6-35B-3A/mmproj-BF16.gguf
-      --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.00 --ctx-size 256000
-      # --no-mmproj-offload
-      --chat-template-kwargs '{"preserve_thinking": true}'
-      --image-min-tokens 1024
-# ----------------------------------------------------------------------------------------------------------------
+      -np 4 --kv-unified --fit off
+      --model ${model_dir}/Qwen4-35b-3a/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+      #--mmproj ${model_dir}/Qwen4-35b-3a/mmproj-BF16.gguf
+      #--no-mmproj-offload
+      #--image-min-tokens 1024
+      -cmoe
+      --load-mode none
+      --moe-cache-fit
+      #--spec-type draft-mtp --spec-draft-n-max 2
+      -ot "per_layer_token_embd=CPU"
+      --ctx-size 1048576
+      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+  
+  # NemoChonk models
 
-
-# Gemma4 models
-
-  "Gemma4-31B":
+  "NemoChonk-Nano-95B-test":
     ttl: 900
     cmd: |
-      ${bin} ${base_args}
-      --image-min-tokens 560
-      --image-max-tokens 2240
-      --model ${model_dir}/Gemma4-31B/gemma-4-31B-it-IQ4_XS.gguf
-      --model-draft ${model_dir}/Gemma4-31B/mtp-gemma-4-31B-it.gguf
-      #--mmproj ${model_dir}/Gemma4-31B/mmproj-BF16.gguf
-      --spec-type draft-mtp --spec-draft-n-max 3
-      --temp 1.0 --top-p 0.95 --top-k 64 --ctx-size 32000
+      sh -c 'cd /home/davpace/Strata && exec terminal/.venv/bin/python terminal/serve/server.py --engine strata --config terminal/strata-nemochonk-ultra.json --port ${PORT}'
 
-  "Gemma4-26B-4A":
+    checkEndpoint: /health
+
+  "NemoChonk-Nano-95B":
     ttl: 900
     cmd: |
-      ${bin} ${base_args}
-      --image-min-tokens 560
-      --image-max-tokens 2240
-      --model ${model_dir}/Gemma4-26B-4A/google_gemma-4-26B-A4B-it-Q4_K_M.gguf
-      --mmproj ${model_dir}/Gemma4-26B-4A/mmproj-google_gemma-4-26B-A4B-it-bf16.gguf
-      --temp 1.0 --top-p 0.95 --top-k 64 --ctx-size 256000
+      ${bin}
+      -lv 4
+      -fa on --port ${PORT} --host 0.0.0.0 -np 1
+      -ctk q8_0
+      -ctv q8_0
+      --threads 12
+      --threads-batch 12
+      --jinja
+      --cache-ram 2048
+      --fit on
+      -ub 1024 -b 2048
+      --model ${model_dir}/NemoChonk-Nano-95B-A7B-Preview/NemoChonk-Nano-95B-A7B-Preview-UD-IQ3_XXS.gguf
+      --load-mode none
+      --moe-cache-mib 4096
+      --ctx-size 256000
+      --temp 1.0 --top-p 1.0 --min-p 0.005 --top-k 0
+
+
+
+  "Qwen3.8-Flash-Next":
+    ttl: 900
+    cmd: |
+      sh -c 'cd /home/davpace/Strata && exec terminal/.venv/bin/python terminal/serve/server.py --engine strata --config terminal/strata-iq2_xs.json --port ${PORT}'
+
+    checkEndpoint: /health
+
+  "Muse-Glimmer-1.5-30B":
+    ttl: 900
+    cmd: |
+      ${bin}
+      ${base_args}
+      -ngl 99
+      --model ${model_dir}/Muse-Glimmer-1.5-30B/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      --model-draft ${model_dir}/Muse-Glimmer-1.5-30B/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf \
+      --spec-type draft-dflash --spec-draft-n-max 3
+      --ctx-size 256000
+      --temp 1.0 --top-p 0.95 --top-k 64
